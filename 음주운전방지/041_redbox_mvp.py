@@ -29,7 +29,7 @@ import torch
 from ultralytics import YOLO
 
 from preview_lane_track_197 import load_lane_model, predict_lane, track_vehicles, verify_video
-from redbox_stop_line import StopLineMonitor
+from redbox_stop_line import StopLineMonitor, RedStopCounter, SignalHousing
 from redbox_vehicle_info import VehicleInfo
 from redbox_lane_geometry import ShortTargetMatch
 from track_preview import ROOT, VEHICLES, Target
@@ -495,6 +495,11 @@ def analyze(data, output, progress=lambda frame, total: None, *, web=False, stag
             def local_mask(crop):
                 return predict_lane(lane_model,crop,torch.device("cuda:0"),(384,240),times)[0]
             stop_monitor = None
+            stop_counter = RedStopCounter()
+            signal = None
+            site_id = "selected"
+            previous_scene = None
+            sites = {int(site["frame"]):site for site in data.get("stop_sites", [])}
             last_sample = -math.inf
             for number in range(start, end+1):
                 ok, frame = cap.read()
@@ -515,6 +520,14 @@ def analyze(data, output, progress=lambda frame, total: None, *, web=False, stag
                     if data.get("stop_line") is not None:
                         stop_seed = coordinates(data["stop_line"], 4, w, h)
                         stop_monitor = StopLineMonitor(stop_seed, frame.shape, camera, crossing_module.Crossing(fps))
+                if number == start and stop_monitor and data.get("signal_rect"):
+                    signal = SignalHousing(frame, coordinates(data["signal_rect"],4,w,h))
+                if number in sites:
+                    site = sites[number]
+                    site_id = str(site["id"])
+                    stop_seed = coordinates(site["stop_line"],4,w,h)
+                    stop_monitor = StopLineMonitor(stop_seed,frame.shape,camera,crossing_module.Crossing(fps))
+                    signal = SignalHousing(frame,coordinates(site["signal_rect"],4,w,h))
                 vehicles = vehicle_boxes(track_vehicles(yolo, frame, category_ids, 0 if gpu else "cpu"))
                 if number == start:
                     vehicle = select_vehicle(vehicles, point)
@@ -577,6 +590,24 @@ def analyze(data, output, progress=lambda frame, total: None, *, web=False, stag
                                                   track_id=vehicle["id"], event_source="automatic"))
                     if data.get("line") is None:
                         status = stop_row["status"]
+                    if signal:
+                        lamp = signal.read(frame)
+                        side_seen = stop_row["side"]
+                        beyond = None if side_seen is None else side_seen != stop_monitor.detector.origin_side
+                        if camera=="front" and vehicle and stop_row["status"] in ("stop_observed","stop_near_line"):
+                            # 뒤 접점보다 조금 앞에서 양옆 도색이 차체를 가로지르는 경우도 포함합니다.
+                            x1,y1,x2,y2=vehicle["box"]
+                            offset=stop_row["distance_px"]/stop_monitor.detector.scale[1]
+                            if offset <= .12*(y2-y1):
+                                beyond=True
+                        # 선택한 차가 멈춰도 전체 장면이 갱신되면 영상 시간은 흐릅니다.
+                        scene = frame[28:]
+                        duplicate = previous_scene is not None and np.array_equal(scene,previous_scene)
+                        previous_scene = scene.copy()
+                        active,timer,new = stop_counter.update(site_id,seconds,lamp,beyond,bool(vehicle),duplicate)
+                        stop_row.update(active=active,timer=timer,lamp=lamp,site_id=site_id)
+                        if new:
+                            detected.append(dict(label="정지선위반",from_side="near",to_side="far",stop_line_id=site_id))
                 for event in detected:
                     add_event(events, output, event, number, seconds, vehicle, path.name, (w, h))
                     event_counts[event["label"]] += 1
@@ -594,6 +625,8 @@ def analyze(data, output, progress=lambda frame, total: None, *, web=False, stag
                     row.update(video_clock[number-start],contact_seconds=reading.get('contact_seconds') if reading else None)
                 if stop_monitor:
                     row["stop_line"] = stop_row
+                    if stop_row.get("active"):
+                        row.update(verdict="정지선위반",status_text=f"정지선위반 지속  {stop_row['timer']:.2f}초")
                 statuses[status] += 1
                 hud = draw_hud(frame, row, source_kind, top_panels=not web)
                 if web:
@@ -644,8 +677,8 @@ def analyze(data, output, progress=lambda frame, total: None, *, web=False, stag
     if any(abs(t-(start+i-1)/fps) > .001 for i,t in enumerate(source_times)):
         saved["source_times"] = source_times
     if stop_monitor:
-        saved.update(stop_seed=data["stop_line"], stop_statuses=dict(stop_statuses), stop_passages=stop_passages,
-                     signal_state="확인 불가")
+        saved.update(stop_seed=data.get("stop_line"), signal_rect=data.get("signal_rect"), stop_sites=data.get("stop_sites",[]), stop_rule_version="red-once-per-site-v1", stop_statuses=dict(stop_statuses), stop_passages=stop_passages,
+                     signal_state=(stop_row.get("lamp","unknown") if stop_row else "unknown"))
     stage("saving")
     save_result(output, saved)
     return saved

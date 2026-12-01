@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const stage = $("preview");
 const ctx = stage.getContext("2d");
 const video = $("replay");
-const state = { frame: null, image: null, selected: null, line: [], stopLine: [], boundaryMode: false, running: false, job: null, generation: 0 };
+const state = { frame: null, image: null, selected: null, line: [], stopLine: [], signalRect: [], boundaryMode: false, running: false, job: null, generation: 0 };
 
 async function api(path, data) {
   const response = await fetch(path, data === undefined ? {} : {
@@ -29,6 +29,7 @@ function message(text, status) {
 function refreshControls() {
   $("analyze").disabled = state.running || !state.selected || !!state.job;
   $("boundary").disabled = state.running || !state.selected || !!state.job;
+  $("signal-region").disabled = $("boundary").disabled || state.stopLine.length !== 4;
   $("stop-boundary").disabled = $("boundary").disabled;
   $("boundary").setAttribute("aria-pressed", String(state.boundaryMode === "line"));
   $("stop-boundary").setAttribute("aria-pressed", String(state.boundaryMode === "stopLine"));
@@ -126,7 +127,7 @@ async function loadFrame(at) {
   $("preview-rec").hidden = true;
   previewPanels(false);
   state.line = [];
-  state.stopLine = [];
+  state.stopLine = []; state.signalRect = [];
   state.boundaryMode = false;
   stage.style.opacity = ".45";
   $("filename").textContent = $("source").value;
@@ -159,7 +160,7 @@ function choose(point) {
   state.selected = candidate;
   state.point = point;
   state.line = [];
-  state.stopLine = [];
+  state.stopLine = []; state.signalRect = [];
   message("선택한 차를 분석하거나, 차선 경계 또는 정지선 위에 두 점을 지정하세요.", "타깃 지정됨");
   refreshControls();
   drawSelection();
@@ -170,6 +171,14 @@ stage.addEventListener("click", event => {
   const rect = stage.getBoundingClientRect();
   const point = [(event.clientX-rect.left)*state.frame.width/rect.width, (event.clientY-rect.top)*state.frame.height/rect.height];
   if (!state.boundaryMode) { choose(point); return; }
+  if (state.boundaryMode === "signalRect") {
+    state.signalRect.push(...point);
+    if (state.signalRect.length === 4) {
+      state.boundaryMode = false;
+      message("직진 신호기가 지정됐습니다.");
+    } else message("신호기 전체의 반대쪽 모서리를 클릭하세요.");
+    refreshControls(); drawSelection(); return;
+  }
   const isStop = state.boundaryMode === "stopLine";
   const points = state[state.boundaryMode];
   const dx = Math.abs(point[0]-points[0]), dy = Math.abs(point[1]-points[1]);
@@ -195,6 +204,7 @@ function chooseBoundary(kind, prompt) {
   drawSelection();
 }
 $("boundary").onclick = () => chooseBoundary("line", "따라볼 차선 경계 위에서 첫 점을 클릭하세요.");
+$("signal-region").onclick = () => chooseBoundary("signalRect","선택 차량에 적용되는 직진 신호기 한쪽 모서리를 클릭하세요.");
 $("stop-boundary").onclick = () => chooseBoundary("stopLine", "횡단보도 앞 흰 정지선의 한쪽 점을 클릭하세요.");
 
 function startAt(name) {
@@ -396,6 +406,7 @@ $("analyze").onclick = async () => {
       video: $("source").value, at: state.frame.at, camera: $("camera").value,
       source_kind: $("kind").value, duration: Number($("duration").value),
       point: state.point, line: state.line.length === 4 ? state.line : null,
+      signal_rect: state.signalRect.length === 4 ? state.signalRect : null,
       stop_line: state.stopLine.length === 4 ? state.stopLine : null, plate: $("plate").value
     });
     for (;;) {

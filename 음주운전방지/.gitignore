@@ -30,3 +30,4 @@ __pycache__/
 /videos/**/*.mkv
 /output/mvp_far_recheck/
 /output/mvp_plate_hud_*/
+/output/lane_628_light_review/

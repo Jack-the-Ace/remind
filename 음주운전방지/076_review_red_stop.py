@@ -1,5 +1,5 @@
 # 076 · 전방 영상의 직진 신호와 선택 차량의 정지선 초과 시간을 함께 확인합니다.
-# 전방 AVI → 같은 SUV 추적 → 신호와 도색 관측 → 영상 시계로 1.5초마다 집계합니다.
+# 전방 AVI → 같은 SUV 추적 → 신호와 도색 관측 → 영상 시계로 1.5초가 확인된 정지선마다 한 번 집계합니다.
 # 결과에는 원본 음성을 넣습니다. 판독 근거는 영상 폴더 밖에 남깁니다.
 from pathlib import Path
 from importlib import import_module
@@ -194,23 +194,17 @@ def tight_pose(box):
 
 def tally(rows):
     # 차량의 속도는 타이머에 사용하지 않습니다. 복제 프레임이나 판독 공백의 시간은 더하지 않습니다.
-    events=[];elapsed=0.;intervals=0;last_seen=None;previous=False
+    from redbox_stop_line import RedStopCounter
+    counter=RedStopCounter()
+    events=[]
     for r in rows:
         t=r["seconds"]
-        active=r["lamp"]=="red" and r["beyond"] is True and bool(r["box"])
-        clear=r["lamp"] in ("green","amber") or r["beyond"] is False
-        if clear or last_seen is not None and t-last_seen>.16:
-            elapsed=0.;intervals=0
-        if active:
-            if previous and not r["duplicate"]:
-                elapsed+=t-last_seen
-            while elapsed+1e-8>=(intervals+1)*1.5:
-                intervals+=1
-                e=dict(frame=r["frame"],time_s=t,label=LABEL,track_id=r["id"],hud_anchor=app.event_position(r["box"],1920,1088))
-                events.append(app.set_float_slot(e,events))
-            last_seen=t
-        previous=active
-        r.update(active=active,timer=elapsed if active else None,total=len(events))
+        active,timer,new=counter.update(r.get("stop_line_id","selected"),t,r["lamp"],
+                                        r["beyond"],bool(r["box"]),r["duplicate"])
+        if new:
+            e=dict(frame=r["frame"],time_s=t,label=LABEL,track_id=r["id"],hud_anchor=app.event_position(r["box"],1920,1088))
+            events.append(app.set_float_slot(e,events))
+        r.update(active=active,timer=timer,total=len(events))
     return events
 
 if __name__=="__main__" and sys.argv[1]=="observe":
@@ -320,7 +314,7 @@ def audit(k,path):
     # 저장된 실제 화소가 기록과 맞는지, 숫자·타이머·플로팅을 하나씩 바꾼 화면과 비교합니다.
     far=import_module("070_review_far_target")
     a=load(out/(k+"_analysis.json"));rows=a["rows"];events=a["events"]
-    chosen=[events[0],events[1],events[-1]] if len(events)>1 else events
+    chosen=list({e["frame"]:e for e in events[:2]+events[-1:]}.values())
     results=[]
     cap=cv2.VideoCapture(str(path))
     with app.capture(source(k),"front") as raw:

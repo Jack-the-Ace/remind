@@ -1,0 +1,26 @@
+﻿RedBox 데이터셋 출처 (AI Hub 자료는 별도 추가)
+
+1. Roboflow Vehicle and turn signal V4
+https://universe.roboflow.com/sliit-uu96c/vehicle-and-turn-signal/dataset/4
+2,260장 확보 / 차량 등화 상태 검출 전이학습 실험 / CC BY 4.0
+
+2. CompCars
+https://mmlab.ie.cuhk.edu.hk/datasets/comp_cars/
+차량 전체 사진 136,726장 확보 / 후면·후방 사선 11개 브랜드 분류 실험 / 비상업적 연구용, 재배포 제한
+논문: Linjie Yang, Ping Luo, Chen Change Loy, Xiaoou Tang, A Large-Scale Car Dataset for Fine-Grained Categorization and Verification, CVPR 2015.
+
+3. Roboflow Car Logos V1
+https://universe.roboflow.com/car-logos/car-logos/dataset/1
+3,103장 확보 / 차량 엠블럼 검출 실험 / CC BY 4.0
+
+4. AI Hub - 차로 위반 영상 데이터
+https://www.aihub.or.kr/aihubdata/data/view.do?currMenu=115&topMenu=100&searchKeyword=%EC%B0%A8%EB%A1%9C%EC%9C%84%EB%B0%98%EC%98%81%EC%83%81&aihubDataSe=data&dataSetSn=628
+
+
+5. AI Hub - 차선/횡단보도 인지 영상(수도권)
+https://www.aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EC%B0%A8%EC%84%A0+%ED%9A%A1%EB%8B%A8%EB%B3%B4%EB%8F%84+%EC%9D%B8%EC%A7%80&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=197 
+
+
+6. AI Hub - 국도 CCTV 영상을 통한 비정상주행 판별 데이터
+https://www.aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EB%B9%84%EC%A0%95%EC%83%81%EC%A3%BC%ED%96%89&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71566
+

@@ -178,3 +178,53 @@ class StopLineMonitor:
         if event is not None:
             self.counted = True
         return dict(line=line, status=status, side=side, distance_px=distance), event
+
+
+class RedStopCounter:
+    """선택 차량 하나의 관측 시간과 이미 집계한 물리적 정지선을 기억합니다."""
+    def __init__(self):
+        self.counted = set()
+        self.line = None
+        self.elapsed = 0.
+        self.last = None
+        self.previous = False
+
+    def update(self, line, t, lamp, beyond, tracked, duplicate=False):
+        active = tracked and lamp == "red" and beyond is True
+        if line != self.line or lamp in ("green", "amber") or beyond is False or (
+                self.last is not None and t - self.last > .16):
+            self.elapsed = 0.
+            self.previous = False
+        self.line = line
+        if active:
+            if self.previous and not duplicate:
+                self.elapsed += t - self.last
+            self.last = t
+        self.previous = active
+        event = active and self.elapsed + 1e-8 >= 1.5 and line not in self.counted
+        if event:
+            self.counted.add(line)
+        return active, self.elapsed if active else None, event
+
+
+class SignalHousing:
+    """지정한 직진 신호기 전체를 원본에서 다시 찾고 점등 색을 읽습니다."""
+    def __init__(self, image, rect):
+        x,y,X,Y=map(round,rect)
+        self.x,self.y=min(x,X),min(y,Y)
+        self.template=cv2.cvtColor(image[min(y,Y):max(y,Y),min(x,X):max(x,X)],cv2.COLOR_BGR2GRAY)
+        if min(self.template.shape)<5 or self.template.std()<8:
+            raise ValueError("신호기 외곽과 램프가 모두 보이는 두 모서리를 선택하세요.")
+
+    def read(self,image):
+        h,w=self.template.shape
+        x=max(0,self.x-18); y=max(0,self.y-18)
+        roi=image[y:self.y+h+18,x:self.x+w+18]
+        matches=cv2.matchTemplate(cv2.cvtColor(roi,cv2.COLOR_BGR2GRAY),self.template,cv2.TM_CCOEFF_NORMED)
+        _,score,_,pos=cv2.minMaxLoc(matches)
+        if score<.75:return "unknown"
+        self.x,self.y=x+pos[0],y+pos[1]
+        hue,sat,val=cv2.split(cv2.cvtColor(image[self.y:self.y+h,self.x:self.x+w],cv2.COLOR_BGR2HSV))
+        lit=(sat>90)&(val>130)
+        states=[label for label,mask in (("red",(hue<9)|(hue>168)),("amber",(hue>=10)&(hue<33)),("green",(hue>65)&(hue<100))) if np.count_nonzero(lit & mask)>=4]
+        return states[0] if len(states)==1 else "unknown"
