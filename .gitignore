@@ -5,3 +5,10 @@ weights/
 bolt-nut-washer-test-images/
 yolo-person-vehicle-dataset/
 file_organization/
+
+gensim_env/
+.venv/
+venv/
+__pycache__/
+.ipynb_checkpoints/
+*.exe
