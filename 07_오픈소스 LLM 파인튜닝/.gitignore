@@ -1,0 +1,4 @@
+gemma-lora/
+gemma-merged/
+*.gguf
+*.safetensors

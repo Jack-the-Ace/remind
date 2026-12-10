@@ -7,8 +7,40 @@ yolo-person-vehicle-dataset/
 file_organization/
 
 gensim_env/
-.venv/
 venv/
-__pycache__/
 .ipynb_checkpoints/
 *.exe
+
+# 외부 오픈소스
+llama.cpp/
+
+# AI 모델 및 가중치
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.bin
+
+# 학습 결과 및 캐시
+checkpoint-*/
+unsloth_compiled_cache/
+__pycache__/
+.venv/
+
+# Python 가상환경 및 라이브러리
+.venv/
+venv/
+site-packages/
+__pycache__/
+*.pyc
+
+# Python 가상환경
+.venv/
+.venv-*/
+venv/
+venv-*/
+site-packages/
+
+# Windows 자동 생성 파일
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,3 @@
+FROM ./qwen-custom-f16.gguf
+
+PARAMETER temperature 0.1
